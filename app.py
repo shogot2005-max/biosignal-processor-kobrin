@@ -4,13 +4,29 @@ from pathlib import Path
 import numpy as np
 from fastapi import FastAPI, File, Query, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
 import uvicorn
 import config as cfg
 from signal_processor import process_biosignal
 
-app = FastAPI(title='ECG Processor — вариант 8', version='1.0.0',
+BASE_DIR = Path(__file__).resolve().parent
+
+app = FastAPI(title='Анализ ЭКГ — вариант 8', version='1.1.0',
+              docs_url=None, redoc_url=None,
               description='Удаление тренда, ФНЧ 35 Гц, локализация Q и S, параметры QRS.')
+
+@app.get('/', include_in_schema=False)
+@app.get('/docs', include_in_schema=False)
+@app.get('/redoc', include_in_schema=False)
+async def interface():
+    return FileResponse(BASE_DIR / 'interface.html', media_type='text/html')
+
+
+@app.get('/example', include_in_schema=False)
+async def example_signal():
+    return FileResponse(BASE_DIR / 'test_data' / 'raw_signal.txt',
+                        media_type='text/plain', filename='Тестовый сигнал ЭКГ.txt')
+
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request, exc):
@@ -18,17 +34,23 @@ async def validation_error(request, exc):
 
 
 def parse_signal(contents: bytes, column: int) -> list:
-    text = contents.decode('utf-8-sig').strip()
+    try:
+        text = contents.decode('utf-8-sig').strip()
+    except UnicodeError:
+        raise ValueError('Не удалось прочитать файл. Сохраните его в кодировке UTF-8.') from None
     if not text:
         raise ValueError('Пустой файл')
     first = next((line for line in text.splitlines() if line.strip() and not line.lstrip().startswith('#')), '')
     delimiter = ',' if ',' in first else (';' if ';' in first else None)
-    matrix = np.loadtxt(io.StringIO(text), delimiter=delimiter, ndmin=2)
+    try:
+        matrix = np.loadtxt(io.StringIO(text), delimiter=delimiter, ndmin=2)
+    except ValueError:
+        raise ValueError('Файл должен содержать числовые столбцы без заголовков и с одинаковым числом значений в строках. Десятичный разделитель — точка.') from None
     if column >= matrix.shape[1]:
         raise ValueError('Выбранный столбец отсутствует в файле')
     return matrix[:, column].tolist()
 
-@app.get('/health')
+@app.get('/health', summary='Проверить состояние сервера')
 async def health():
     return {'status': 'success', 'variant': 8}
 

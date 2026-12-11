@@ -27,16 +27,16 @@ def main():
     t = [i/args.fs for i in range(len(result['raw_signal']))]
     fig, axes = plt.subplots(2, 1, figsize=(12, 7), sharex=True)
     axes[0].plot(t, result['raw_signal'], linewidth=0.8)
-    axes[0].set_title('Raw ECG')
+    axes[0].set_title('Исходная ЭКГ')
     axes[1].plot(t, result['filtered_signal'], linewidth=0.8)
     for key, color in [('q_index', 'green'), ('r_index', 'red'), ('s_index', 'purple')]:
         ids = [c[key] for c in result['qrs_complexes']]
         axes[1].scatter([t[i] for i in ids], [result['filtered_signal'][i] for i in ids],
                         s=20, color=color, label=key[0].upper())
-    axes[1].set_title('Filtered ECG and QRS landmarks')
-    axes[1].set_xlabel('Time, s')
+    axes[1].set_title('Обработанная ЭКГ и точки Q R S')
+    axes[1].set_xlabel('Время, с')
     for ax in axes:
-        ax.set_ylabel('Amplitude, input units')
+        ax.set_ylabel('Амплитуда, единицы исходного сигнала')
         ax.grid(alpha=0.3)
     axes[1].legend()
     fig.tight_layout()

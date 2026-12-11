@@ -76,3 +76,24 @@ def test_asymmetry_formula():
                 (c['s_index']-c['q_index']) for c in result['qrs_complexes']]
     assert result['calculated_features']['qrs_asymmetry_indices'] == pytest.approx(expected)
     assert result['calculated_features']['mean_qrs_asymmetry_index'] == pytest.approx(np.mean(expected))
+
+
+def test_russian_interface_and_example():
+    page = client.get('/docs')
+    assert page.status_code == 200
+    assert 'lang="ru"' in page.text
+    example = client.get('/example')
+    assert example.status_code == 200
+    response = upload(example.content)
+    assert response.status_code == 200
+    assert response.json()['calculated_features']['complex_count'] == 12
+
+
+@pytest.mark.parametrize('content', ['текст вместо чисел'.encode('utf-8'), b'\xff'])
+def test_file_errors_are_in_russian(content):
+    response = upload(content)
+    assert response.status_code == 400
+    message = response.json()['message']
+    assert any('А' <= char <= 'я' for char in message)
+    assert 'could not convert' not in message
+    assert 'codec' not in message
